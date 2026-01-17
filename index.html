@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bachelor Point Season 5 - Precision Black Timer Fix</title>
+    <title>Bachelor Point Season 5 - Absolute Precision Fix</title>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -40,21 +40,21 @@
         .download-btn { background: linear-gradient(135deg, #00c853, #007a33) !important; }
         .locked-btn { background: #555 !important; cursor: not-allowed; }
 
-        /* কালো রঙের স্লিম টাইমার প্যানেল */
+        /* স্লিম ডাইনামিক টাইমার প্যানেল (পিওর ব্ল্যাক থিম) */
         #verify-overlay { 
             display: none; 
             position: fixed; 
             bottom: 0; left: 0; width: 100%; 
             background: #ffffff; z-index: 10000; 
             padding: 10px 15px; box-shadow: 0 -2px 15px rgba(0,0,0,0.15);
-            border-top: 3.5px solid #000000;
+            border-top: 4px solid #000000;
             flex-direction: row; align-items: center; justify-content: center;
-            height: 60px; box-sizing: border-box;
+            height: 65px; box-sizing: border-box;
         }
         #countdown-display { 
-            font-size: 28px; font-weight: 900; color: #000000; 
-            margin-right: 15px; background: #f0f0f0; 
-            padding: 2px 12px; border-radius: 10px; min-width: 52px; text-align: center;
+            font-size: 30px; font-weight: 900; color: #000000; 
+            margin-right: 15px; background: #e0e0e0; 
+            padding: 2px 14px; border-radius: 12px; min-width: 55px; text-align: center;
         }
     </style>
 </head>
@@ -62,7 +62,7 @@
 
     <div id="verify-overlay">
         <div id="countdown-display">১০</div>
-        <div style="font-size: 14px; color: #000; font-weight: bold;">বিজ্ঞাপন যাচাই হচ্ছে... <br><span style="font-weight: normal; color: #444; font-size: 11px;">ফিরে আসা মাত্র রেজাল্ট জানানো হবে।</span></div>
+        <div style="font-size: 14px; color: #000; font-weight: bold;">বিজ্ঞাপন যাচাই চলছে... <br><span style="font-weight: normal; color: #444; font-size: 11px;">ফিরে আসা মাত্র অটো-রিলোড হবে।</span></div>
     </div>
 
     <div class="header-section"><h1>Bachelor Point Season 5</h1></div>
@@ -91,7 +91,7 @@
 
         let allVideos = {};
         let currentCategory = "All";
-        let liveTimerInterval = null;
+        let countdownTimer = null;
 
         db.ref('videos').on('value', (snap) => {
             allVideos = snap.val() || {};
@@ -144,10 +144,39 @@
             }
         }
 
-        // লাইভ কাউন্টডাউন শুরু ফাংশন
-        function startLiveTimer() {
-            clearInterval(liveTimerInterval);
-            liveTimerInterval = setInterval(() => {
+        function handleAction(v_id, ads) {
+            const lastTime = localStorage.getItem('time_' + v_id);
+            if (lastTime && (Date.now() - lastTime < LOCK_TIME)) return;
+
+            let step = parseInt(localStorage.getItem('step_' + v_id)) || 0;
+            if (step >= ads.length) {
+                Swal.fire({ title: 'ইনবক্স চেক করুন!', text: 'ভিডিও লিঙ্ক বটের ইনবক্সে দেওয়া হয়েছে।', icon: 'success' }).then(() => {
+                    localStorage.setItem('time_' + v_id, Date.now());
+                    localStorage.setItem('step_' + v_id, '0');
+                    window.location.href = `https://t.me/${BOT_USERNAME}?start=${v_id}`;
+                });
+                return;
+            }
+
+            // সেশন ট্র্যাকার সেটআপ
+            const now = Date.now();
+            localStorage.setItem('ad_active', 'true');
+            localStorage.setItem('start_time', now.toString());
+            localStorage.setItem('active_vid', v_id);
+            localStorage.setItem('active_step', step.toString());
+
+            document.getElementById('verify-overlay').style.display = 'flex';
+            document.getElementById('countdown-display').innerText = REQUIRED_SEC;
+
+            // লাইভ কাউন্টডাউন ভিজ্যুয়াল
+            startVisualCountdown();
+
+            tg.openLink(ads[step]);
+        }
+
+        function startVisualCountdown() {
+            clearInterval(countdownTimer);
+            countdownTimer = setInterval(() => {
                 if (localStorage.getItem('ad_active') === 'true') {
                     const start = parseInt(localStorage.getItem('start_time'));
                     const elapsed = Math.floor((Date.now() - start) / 1000);
@@ -157,70 +186,52 @@
             }, 1000);
         }
 
-        function handleAction(v_id, ads) {
-            const lastTime = localStorage.getItem('time_' + v_id);
-            if (lastTime && (Date.now() - lastTime < LOCK_TIME)) {
-                Swal.fire({ title: 'লক!', text: 'লিঙ্ক ইনবক্সে পাঠানো হয়েছে। ২৪ ঘণ্টা পর আবার ট্রাই করুন।', icon: 'warning' });
-                return;
-            }
-
-            let step = parseInt(localStorage.getItem('step_' + v_id)) || 0;
-            if (step >= ads.length) {
-                Swal.fire({ title: 'ইনবক্স চেক করুন!', text: 'ভিডিও লিঙ্কটি বটের ইনবক্সে পাঠানো হয়েছে।', icon: 'success' }).then(() => {
-                    localStorage.setItem('time_' + v_id, Date.now());
-                    localStorage.setItem('step_' + v_id, '0');
-                    window.location.href = `https://t.me/${BOT_USERNAME}?start=${v_id}`;
-                });
-                return;
-            }
-
-            localStorage.setItem('ad_active', 'true');
-            localStorage.setItem('start_time', Date.now().toString());
-            localStorage.setItem('active_vid', v_id);
-            localStorage.setItem('active_step', step.toString());
-
-            document.getElementById('verify-overlay').style.display = 'flex';
-            document.getElementById('countdown-display').innerText = REQUIRED_SEC;
-            startLiveTimer();
-            tg.openLink(ads[step]);
-        }
-
-        // ফিরে আসা মাত্র রিলোড এবং নোটিশ লজিক
-        function processInstantResult() {
+        // ফিরে আসা শনাক্তকরণ ও অটো-রিলোড লজিক
+        function performVerification() {
             if (localStorage.getItem('ad_active') === 'true') {
                 const startTime = parseInt(localStorage.getItem('start_time'));
-                const actualDiff = Math.floor((Date.now() - startTime) / 1000);
-                const remaining = REQUIRED_SEC - actualDiff;
+                const currentTime = Date.now();
+                const diff = Math.floor((currentTime - startTime) / 1000);
+                const remaining = REQUIRED_SEC - diff;
 
-                clearInterval(liveTimerInterval);
+                // মেমোরি ক্লিয়ার
                 localStorage.removeItem('ad_active');
                 localStorage.removeItem('start_time');
+                clearInterval(countdownTimer);
                 document.getElementById('verify-overlay').style.display = 'none';
 
-                if (actualDiff >= REQUIRED_SEC) {
+                if (diff >= REQUIRED_SEC) {
                     const vid = localStorage.getItem('active_vid');
                     const step = localStorage.getItem('active_step');
                     localStorage.setItem('step_' + vid, (parseInt(step) + 1).toString());
                     renderUI();
                     Swal.fire({ title: 'সফল!', text: '১০ সেকেন্ড পূর্ণ হয়েছে। অভিনন্দন!', icon: 'success' });
                 } else {
+                    // আপনি যা চেয়েছেন: রিলোড হওয়ার পর রিপোর্ট
                     Swal.fire({ 
                         title: 'বিজ্ঞাপন রিপোর্ট', 
-                        text: `আপনি মাত্র ${actualDiff} সেকেন্ড ছিলেন। আরও ${remaining > 0 ? remaining : 0} সেকেন্ড দেখা বাকি ছিল।`, 
+                        text: `আপনি মাত্র ${diff} সেকেন্ড ছিলেন। ১০ সেকেন্ড পূর্ণ হতে আরও ${remaining > 0 ? remaining : 0} সেকেন্ড বিজ্ঞাপন দেখা বাকি।`, 
                         icon: 'error' 
                     });
                 }
             }
         }
 
-        // টেলিগ্রাম ইন-অ্যাপ ব্রাউজার ফিরে আসা শনাক্ত করা (অটো রিফ্রেশ লজিক)
-        window.onload = processInstantResult;
-        window.onfocus = processInstantResult;
+        // মোবাইল অ্যাপে ফিরে আসা শনাক্ত করার সবথেকে শক্তিশালী পদ্ধতি
         document.addEventListener("visibilitychange", function() {
-            if (document.visibilityState === 'visible') {
-                if (localStorage.getItem('ad_active') === 'true') location.reload();
+            if (document.visibilityState === 'visible' && localStorage.getItem('ad_active') === 'true') {
+                location.reload();
             }
         });
+
+        window.onfocus = function() {
+            if (localStorage.getItem('ad_active') === 'true') {
+                location.reload();
+            }
+        };
+
+        // পেজ লোড হওয়া মাত্রই ভেরিফিকেশন চেক
+        window.onload = performVerification;
 
     </script>
 </body>
